@@ -12,7 +12,7 @@ A mobile-first ledger for big expenses, investments and zakat (Maliki, following
 ## Sync between devices (optional)
 1. In the app, tap Keep it safe. Create a separate **private** repository, for example `hsab-data`, with a README so it is not empty.
 2. Create a fine-grained token limited to that repository, with Contents set to read and write.
-3. In the app, set a passcode, then enter both under Settings, Sync between devices. Repeat on each device with the same passcode.
+3. In the app, set a 6-digit code, then enter both under Settings, Sync between devices. Repeat on each device with the same code.
 
 The app refuses to sync to a public repository.
 
