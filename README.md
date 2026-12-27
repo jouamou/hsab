@@ -10,7 +10,7 @@ A mobile-first ledger for big expenses, investments and zakat (Maliki, following
 3. Add savings, investments and debts, then set your Hijri zakat date.
 
 ## Sync between devices (optional)
-1. Create a separate **private** repository, for example `hsab-data`, with a README so it is not empty.
+1. In the app, tap Keep it safe. Create a separate **private** repository, for example `hsab-data`, with a README so it is not empty.
 2. Create a fine-grained token limited to that repository, with Contents set to read and write.
 3. In the app, set a passcode, then enter both under Settings, Sync between devices. Repeat on each device with the same passcode.
 

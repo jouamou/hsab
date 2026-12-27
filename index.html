@@ -108,7 +108,10 @@ summary{padding:15px 0;font-weight:500;min-height:52px;cursor:pointer}
 details p{padding:0 0 16px}
 .hide .m{filter:blur(9px);user-select:none}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--ground);padding:12px 18px;border-radius:10px;font-size:15px;max-width:calc(100% - 40px);width:max-content;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;border:0;margin:0;inset-block-start:auto}
-#toast.on{opacity:1}
+#toast.on{opacity:1;pointer-events:auto}#toast button{margin:-8px -8px -8px 10px;padding:8px;min-height:44px;font-weight:600;text-decoration:underline}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 16px}.quick button{min-height:44px;padding:8px 16px;border-radius:22px;background:var(--wash);font-weight:500}
+.save{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 20px;background:var(--warn);color:var(--warnink);font-size:15px}.save span{flex:1}.save b{text-decoration:underline;font-weight:600}
+.step{display:grid;grid-template-columns:1fr auto auto;gap:8px}.step button{min-height:50px;padding:0 14px;border-radius:10px;background:var(--wash);font-weight:600}.note a{color:var(--blue)}
 .lock{min-height:100dvh;background:var(--night);color:#fff;display:grid;align-content:center;padding:30px;gap:16px;max-width:none}
 .lock>*{max-width:360px;width:100%;margin:0 auto}.lock input{background:var(--night2)!important;border-color:#5a5c9a!important;color:#fff}
 .hid{position:absolute;width:1px;height:1px;opacity:0}
@@ -145,7 +148,7 @@ const D=s=>{const[a,b,c]=s.slice(0,10).split('-').map(Number);return new Date(a,
 const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const dfmt=(s,o={day:'numeric',month:'short',year:'numeric'})=>D(s).toLocaleDateString('en-GB',o);
 const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
-const CUR=['MAD','SAR','EUR','USD','GBP','AED'];
+const CUR=['MAD','SAR','EUR','USD','GBP','AED'], CN={MAD:'Moroccan dirham',SAR:'Saudi riyal',EUR:'Euro',USD:'US dollar',GBP:'British pound',AED:'UAE dirham'};
 const star=(cx,cy,R)=>{let p='';for(let i=0;i<16;i++){const r=i%2?R*.7654:R,a=i*Math.PI/8;p+=(i?'L':'M')+(cx+r*Math.cos(a)).toFixed(2)+' '+(cy+r*Math.sin(a)).toFixed(2)}return p+'Z'};
 const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I={home:svg('<path d="M4 20V9l8-5 8 5v11M9 20v-6a3 3 0 0 1 6 0v6"/>'),spend:svg('<path d="M4 20h16M6 20V10h5v10M13 20V5h5v15"/>'),
@@ -159,12 +162,12 @@ const KEY='hsab.v1';
 // Fallback prices, looked up 27 Dec 2026. The app replaces them once a day.
 const PRICES={u:0,d:'2026-12-27',gold:1203,silver:14.14,rates:{MAD:1,SAR:2.7436,EUR:11.0087,USD:10.2887,GBP:13.158,AED:2.8015}};
 const fresh=()=>({v:1,projects:{},entries:{},assets:{},pays:{},prices:structuredClone(PRICES),
-  set:{u:0,rule:'fatwa',nisab:'silver',hawl:'single',surplus:0,day:10,month:1,dateSet:false,locks:{}}});
+  set:{u:0,rule:'fatwa',nisab:'silver',hawl:'single',surplus:0,day:1,month:1,dateSet:false,locks:{}}});
 let S=fresh(), L={sync:null,last:null}, pass=null, salt=null, key=null;
 let ui={tab:'home',proj:null,hide:false,lay:0,show:40};
 const list=c=>Object.values(S[c]).filter(r=>!r.x);
 const put=(c,r)=>{r.u=Date.now();S[c][r.id]=r;save()};
-const del=(c,i)=>{S[c][i]={id:i,x:1,u:Date.now()};save()};
+const del=(c,i)=>{const o=S[c][i];S[c][i]={id:i,x:1,u:Date.now()};save();return()=>{put(c,{...o});render();toast('Restored')}};
 const setS=o=>{Object.assign(S.set,o);S.set.u=Date.now();save()};
 function merge(a,b){ // newest edit of each record wins, deletions included
   const o={...fresh(),...a};
@@ -335,7 +338,7 @@ const V={
   const rec=list('entries').sort((a,b)=>b.t.localeCompare(a.t)).slice(0,4);
   return`<header class="court">${top_('Hsab')}${ps.length>1?`<div class="chips">${ps.map(q=>`<button class="chip" data-a="pick" data-id="${esc(q.id)}" aria-pressed="${q===p}">${esc(q.name)}</button>`).join('')}</div>`:''}
    ${p?`<p class="big">${mad(sum(es)).replace(' MAD','<small>MAD</small>')}</p><p class="sub">spent on ${esc(p.name)}${p.budget?`, ${Math.round(sum(es)/p.budget*100)}% of budget`:''}</p>${tiles(p,es)}`:'<p class="sub">No projects yet.</p>'}</header>
-   <button class="zbar" data-a="tab" data-id="zakat"><div>${as.length?`<b>${mad(z.left)}</b><span>zakat ${z.k||z.c.past?'left to pay':'estimate'}, due ${dfmt(z.c.date)}</span>`:`<b>Set up zakat</b><span>Add your savings and investments to see what is due</span>`}</div>${I.chev}</button>
+   ${!L.sync&&(!L.bk||(Date.now()-new Date(L.bk))/864e5>14)?`<button class="save" data-a="safe"><span>Saved on this device only.</span><b>Keep it safe</b></button>`:''}<button class="zbar" data-a="tab" data-id="zakat"><div>${as.length?`<b>${mad(z.left)}</b><span>zakat ${z.k||z.c.past?'left to pay':'estimate'}, due ${dfmt(z.c.date)}</span>`:`<b>Set up zakat</b><span>Add your savings and investments to see what is due</span>`}</div>${I.chev}</button>
    <div class="pad"><div class="sec"><h2>Investments</h2><button class="link" data-a="tab" data-id="invest">${as.length?'See all':'Add'}</button></div>
    ${as.length?`<div class="bl"><span>Owned</span><span>${mad(own)}</span></div>${owe?`<div class="bl"><span>Owed to others</span><span>${mad(owe)}</span></div>`:''}`:'<p class="note">Savings, shares, sukuk, gold and property go here.</p>'}
    ${rec.length?`<div class="sec"><h2>Recent payments</h2><button class="link" data-a="tab" data-id="spend">See all</button></div>${rec.map(e=>eRow(e,S.projects[e.p]?.name)).join('')}`:''}</div>`},
@@ -359,16 +362,19 @@ const V={
   <div style="margin-top:24px"><button class="btn alt" data-a="editproj" data-id="${esc(p.id)}">Edit name, budget and purpose</button>${es.length?`<button class="btn alt" data-a="export" data-id="${esc(p.id)}">Export payments as CSV</button>`:''}</div></div>`},
  invest(){const as=list('assets'),own=as.filter(a=>a.kind!=='debt'),owe=as.filter(a=>a.kind==='debt'),t=own.reduce((s,a)=>s+val(a),0),o=owe.reduce((s,a)=>s+val(a),0);
   const wc=own.filter(a=>a.cost>0),g=wc.reduce((s,a)=>s+val(a)-cost(a),0);
-  const row=a=>{const v=val(a),d=a.cost>0?v-cost(a):null;return`<button class="row" data-a="asset" data-id="${esc(a.id)}"><span><b>${esc(a.name||KINDS[a.kind].n)}</b><em>${esc(KINDS[a.kind].n)}${a.grams?`, ${n2.format(a.grams)} g`:''}</em></span><span class="amt">${mad(v)}${d!==null&&a.kind!=='debt'?`<em class="${d<0?'down':'up'}">${d<0?'down':'up'} ${mad(Math.abs(d))}</em>`:''}</span></button>`};
+  const row=a=>{const v=val(a),d=a.cost>0?v-cost(a):null;return`<button class="row" data-a="asset" data-id="${esc(a.id)}"><span><b>${esc(a.name||KINDS[a.kind].n)}</b><em>${esc(KINDS[a.kind].n)}${a.grams?`, ${n2.format(a.grams)} g`:''}</em></span><span class="amt">${mad(v)}${a.cur&&a.cur!=='MAD'?`<em><span class="m">${n2.format(a.value)}</span> ${esc(a.cur)}</em>`:''}${d!==null&&a.kind!=='debt'?`<em class="${d<0?'down':'up'}">${d<0?'down':'up'} ${mad(Math.abs(d))}</em>`:''}</span></button>`};
   const groups=Object.keys(KINDS).filter(k=>k!=='debt'&&own.some(a=>a.kind===k)).map(k=>[KINDS[k].n,own.filter(a=>a.kind===k).reduce((s,a)=>s+val(a),0)]).sort((a,b)=>b[1]-a[1]);
+  const curs=CUR.map(c=>[c,own.filter(a=>KINDS[a.kind].g!=='metal'&&a.cur===c).reduce((s,a)=>s+(a.value||0),0)]).filter(x=>x[1]>0);
   return`<header class="court">${top_('Investments')}<p class="big">${mad(t-o).replace(' MAD','<small>MAD</small>')}</p><p class="sub">${o?`${mad(t)} owned, ${mad(o)} owed`:'net of anything you owe'}${wc.length?`. ${g<0?'Down':'Up'} ${mad(Math.abs(g))} on what you paid.`:''}</p></header>
   <div class="pad">${as.length?`${groups.length>1?`<div class="sec"><h2>Where it sits</h2></div>${groups.map(([k,v])=>`<div class="bl"><span>${k}</span><span>${mad(v)}</span></div><div class="bar"><i style="width:${Math.max(1,v/(groups[0][1]||1)*100)}%"></i></div>`).join('')}`:''}
+  ${curs.length?`<div class="sec"><h2>By currency</h2></div><table class="calc"><tbody>${curs.map(([c,x])=>`<tr><td>${CN[c]||c}</td><td><span class="m">${fmt(x)}</span> ${c}${c!=='MAD'?`<em>${mad(x*(S.prices.rates[c]||1))}</em>`:''}</td></tr>`).join('')}</tbody></table>`:''}
   <div class="sec"><h2>What you own</h2></div>${own.map(row).join('')||'<p class="note">Nothing added yet.</p>'}${owe.length?`<div class="sec"><h2>What you owe</h2></div>${owe.map(row).join('')}`:''}
   <div style="margin-top:22px"><button class="btn alt" data-a="newasset">Add an investment</button></div>`:`<div class="empty"><h2>Add what you own</h2><p class="note">Start with your bank savings, then shares, sukuk, gold or property. Update a value whenever it changes and zakat recalculates.</p><button class="btn" data-a="newasset">Add an investment</button></div>`}</div>`},
  zakat(){const q=zstate(),{c,z,k,due,pd,left}=q,s=S.set,ps=list('pays').sort((a,b)=>b.t.localeCompare(a.t)),any=list('assets').length;
   const days=Math.round((D(c.date)-D(today()))/864e5);
   return`<header class="court">${top_('Zakat')}<p class="big">${mad(left).replace(' MAD','<small>MAD</small>')}</p>
   <p class="sub">${pd?`left to pay. ${mad(pd)} of ${mad(due)} already paid.`:k||c.past?'left to pay':'estimated with today\'s values'}</p>
+  ${left>0?`<p class="sub"><span class="m">${['SAR','EUR','USD'].map(x=>fmt(left/S.prices.rates[x])+' '+x).join(', ')}</span></p>`:''}
   <p class="sub">${s.day} ${HM[s.month-1]} ${c.y}, ${dfmt(c.date)}${days>0?`, in ${plural(days,'day')}`:days<0?`, ${plural(-days,'day')} ago`:', today'}</p></header>
   <div class="pad">${!s.dateSet?`<div class="warn">This date is only a placeholder. Zakat falls due one lunar year after your wealth first passed the nisab. <button class="link" style="color:inherit;text-decoration:underline" data-a="zset">Set your date</button></div>`:''}
   ${any?`<div class="sec"><h2>How it adds up</h2></div><table class="calc"><tbody>${z.lines.map(l=>`<tr><td>${esc(l.a.name||KINDS[l.a.kind].n)}${l.why?`<em>${esc(l.why)}</em>`:''}</td><td>${l.c||!l.why?mad(l.c):'Not counted'}</td></tr>`).join('')}
@@ -414,20 +420,23 @@ const F=(l,n,v='',o={})=>`<div class="f"><label for="f_${n}">${l}</label><input 
 const Sel=(l,n,v,os,h)=>`<div class="f"><label for="f_${n}">${l}</label><select id="f_${n}" name="${n}">${os.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`}).join('')}</select>${h?`<small>${h}</small>`:''}</div>`;
 const Seg=(l,n,v,os,h)=>`<fieldset class="f"><legend>${l}</legend><div class="seg">${os.map(([a,b])=>`<label><input type="radio" name="${n}" value="${a}"${a===v?' checked':''}><span>${b}</span></label>`).join('')}</div>${h?`<small>${h}</small>`:''}</fieldset>`;
 const M='inputmode="decimal" autocomplete="off"';
-const toastEl=$('#toast');let tt;function toast(m){const t=toastEl;(dlg.open?dlg:document.body).append(t);t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3800)}
+const toastEl=$('#toast');let tt;function toast(m,undo){const t=toastEl;(dlg.open?dlg:document.body).append(t);t.textContent=m;if(undo){const b=document.createElement('button');b.type='button';b.textContent='Undo';b.onclick=()=>{t.classList.remove('on');undo()};t.append(b)}t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),undo?7000:3800)}
 const ask=(title,msg,yes,fn)=>sheet(title,`<p class="note" style="margin-bottom:18px">${msg}</p><button class="btn">${yes}</button><button type="button" class="btn alt" data-a="close">Cancel</button>`,fn);
 
-function entrySheet(e,p){const ps=projects(),nw=!e;if(!ps.length)return projSheet();
+function entrySheet(e,p,from){const ps=projects(),nw=!e;if(!ps.length)return projSheet();
   const last=entries(p||ui.open||ps[0].id)[0];
-  e=e||{p:p||ui.open||ui.proj||[...ps].sort((a,b)=>latest(b).localeCompare(latest(a)))[0].id,amount:'',cur:'MAD',t:today(),method:last?.method||'Transfer',payee:'',note:''};
+  e=e||{p:p||ui.open||ui.proj||[...ps].sort((a,b)=>latest(b).localeCompare(latest(a)))[0].id,amount:'',cur:'MAD',t:today(),method:last?.method||'Transfer',payee:last?.payee||'',note:''};
+  if(from)Object.assign(e,{p:from.p,amount:from.amount,cur:from.cur,method:from.method,payee:from.payee});
+  const freq={};list('entries').filter(x=>x.cur==='MAD').forEach(x=>freq[x.amount]=(freq[x.amount]||0)+1);const common=Object.entries(freq).filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>+x[0]);
   const pay=[...new Set(list('entries').map(x=>x.payee).filter(Boolean))];
   const f=sheet(nw?'Add a payment':'Edit payment',`${e.flag?`<div class="warn">${esc(e.flag)} Pick the right currency and save.</div>`:''}
   <div class="two">${F('Amount','amount',e.amount,{c:'money',a:M+(nw?' autofocus':'')})}${Sel('Currency','cur',e.cur,CUR)}</div>
+  ${nw&&common.length?`<div class="quick">${common.map(x=>`<button type="button" data-a="amt" data-id="${x}">${fmt(x)}</button>`).join('')}</div>`:''}
   ${F('Paid to','payee',e.payee,{a:'list="pl" autocomplete="off"'})}<datalist id="pl">${pay.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
   ${Sel('Project','p',e.p,ps.map(x=>[x.id,x.name]))}
   <div class="half">${F('Date','t',e.t.slice(0,10),{a:'type="date"'})}${Sel('Paid by','method',e.method,['Transfer','Cash','Cheque','Card','Other'])}</div>
   ${F('Note','note',e.note,{h:'Optional'})}
-  <button class="btn">Save payment</button>${nw?'':`<button type="button" class="btn bad" data-a="delentry" data-id="${esc(e.id)}">Delete payment</button>`}`,v=>{
+  <button class="btn">Save payment</button>${nw?'':`<button type="button" class="btn alt" data-a="repeat" data-id="${esc(e.id)}">Repeat this payment today</button><button type="button" class="btn bad" data-a="delentry" data-id="${esc(e.id)}">Delete payment</button>`}`,v=>{
     const amount=num(v.amount);if(!(amount>0))return'Enter an amount above zero.';if(!v.t)return'Choose a date.';
     const t=v.t===e.t.slice(0,10)&&!nw?e.t:v.t, rate=v.cur===e.cur&&e.rate?e.rate:S.prices.rates[v.cur]||1;
     const before=sum(entries(v.p));put('entries',{id:e.id||id(),p:v.p,t,amount,cur:v.cur,rate,method:v.method,payee:v.payee.trim(),note:v.note.trim()});
@@ -438,7 +447,8 @@ function projSheet(p){const nw=!p;p=p||{name:'',budget:'',purpose:'use'};
   ${Seg('Purpose','purpose',p.purpose,[['use','Personal use'],['rent','Rent out'],['sell','Resell']],'Explains how zakat treats it.')}
   <button class="btn">${nw?'Create project':'Save project'}</button>${nw?'':`<button type="button" class="btn bad" data-a="delproj" data-id="${esc(p.id)}">Delete project</button>`}`,v=>{
    if(!v.name.trim())return'Give the project a name.';const r={...p,id:p.id||id(),made:p.made||Date.now(),name:v.name.trim(),budget:num(v.budget)||0,purpose:v.purpose};put('projects',r);if(nw){ui.tab='spend';ui.open=r.id}close();toast('Project saved')})}
-function assetSheet(a){const nw=!a;a=a||{kind:'cash',cur:'MAD',karat:24};
+let moveAsset=()=>{};
+function assetSheet(a){const nw=!a;a=a||{kind:'cash',cur:list('assets').sort((x,y)=>y.u-x.u)[0]?.cur||'SAR',karat:24};const g0=KINDS[a.kind].g,mv=!nw&&(a.kind==='cash'||g0==='debt'||g0==='owed');
   const draw=k=>{const g=KINDS[k].g,metal=g==='metal',debt=g==='debt';return`
    ${F('Name','name',a.name||'',{a:'autocomplete="off"',h:debt?'For example, car loan':'For example, the bank or fund name'})}
    ${metal?`${k==='gold'?'<div class="two">':''}${F('Weight in grams','grams',a.grams||'',{a:M,c:'money'})}${k==='gold'?Sel('Karat','karat',a.karat||24,[24,22,21,18,14])+'</div>':''}`
@@ -448,20 +458,22 @@ function assetSheet(a){const nw=!a;a=a||{kind:'cash',cur:'MAD',karat:24};
    ${g==='owed'?Seg('Will they pay you back?','doubt',a.doubt?'1':'0',[['0','Yes, likely'],['1','Doubtful']]):''}
    ${g==='money'||metal?F('Held since','since',a.since||'',{a:'type="date"',h:'Only used if you track a separate lunar year for each holding.'}):''}
    ${g==='none'?`<div class="warn">${KINDS[k].why}.</div>`:''}`};
-  const f=sheet(nw?'Add an investment':'Edit investment',`${Sel('Type','kind',a.kind,Object.entries(KINDS).map(([k,v])=>[k,v.n]))}<div id="af">${draw(a.kind)}</div>
+  const f=sheet(nw?'Add an investment':a.name||KINDS[a.kind].n,`${mv?`<div class="f"><label for="mv">${g0==='debt'?'Repaid or borrowed more':g0==='owed'?'Paid back or lent more':'Money in or out'}, in ${esc(a.cur)}</label><div class="step"><input id="mv" ${M}><button type="button" data-a="move" data-id="-">${g0==='debt'?'Repaid':g0==='owed'?'Paid back':'Take out'}</button><button type="button" data-a="move" data-id="+">${g0==='debt'?'Borrowed':g0==='owed'?'Lent':'Add'}</button></div>${a.log?.length?`<small>${a.log.slice(-4).reverse().map(l=>`${dfmt(l.d)}: ${l.v>0?'+':'-'}${n2.format(Math.abs(l.v))}`).join('<br>')}</small>`:''}</div>`:''}${Sel('Type','kind',a.kind,Object.entries(KINDS).map(([k,v])=>[k,v.n]))}<div id="af">${draw(a.kind)}</div>
    <button class="btn">Save</button>${nw?'':`<button type="button" class="btn bad" data-a="delasset" data-id="${esc(a.id)}">Delete</button>`}`,v=>{
     const metal=KINDS[v.kind].g==='metal',x=num(metal?v.grams:v.value);if(!(x>=0))return metal?'Enter the weight in grams.':'Enter an amount.';
-    const r={id:a.id||id(),kind:v.kind,name:v.name.trim()};
+    const r={id:a.id||id(),kind:v.kind,name:v.name.trim()};if(a.log&&!metal&&v.cur===a.cur)r.log=a.log;
     if(metal){r.grams=x;r.cur='MAD';if(v.kind==='gold')r.karat=+v.karat}else{r.value=x;r.cur=v.cur}
     if(num(v.cost)>0)r.cost=num(v.cost);if(v.por!==undefined){const p=num(v.por);r.por=Math.min(100,Math.max(0,isNaN(p)?100:p))}
     if(v.doubt==='1')r.doubt=true;if(v.since)r.since=v.since;put('assets',r);close();toast('Saved')});
+  if(mv)moveAsset=sg=>{const x=num($('#mv').value);if(!(x>0))return toast('Enter an amount above zero.');const o=S.assets[a.id],old={...o},d=sg==='-'?-x:x,nv=+((o.value||0)+d).toFixed(2);if(nv<0)return toast('That is more than the current balance.');
+    put('assets',{...o,value:nv,log:[...(o.log||[]),{d:today(),v:d}].slice(-50)});close();toast(`New balance: ${n2.format(nv)} ${o.cur}`,()=>{put('assets',old);render();toast('Restored')})};
   $('#f_kind').onchange=e=>{for(const[k,v]of new FormData(f)){if(['name','value','cost','cur','grams','karat','since'].includes(k))a[k]=['value','cost','grams'].includes(k)?(num(v)||''):v}$('#af').innerHTML=draw(e.target.value)}}
 function fixYear(){const q=zstate();if(!q.k)setS({locks:{...S.set.locks,[q.c.y]:{due:q.due,d:today()}}})}
 function paySheet(p){const nw=!p,q=zstate();p=p||{mad:Math.ceil(q.left)||'',t:today(),to:'',y:q.c.y};
-  sheet(nw?'Record a zakat payment':'Edit zakat payment',`${F('Amount in MAD','mad',p.mad,{a:M,c:'money'})}${F('Given to','to',p.to,{h:'Optional'})}${F('Date','t',p.t,{a:'type="date"'})}
+  sheet(nw?'Record a zakat payment':'Edit zakat payment',`<div class="two">${F('Amount','mad',p.amt??p.mad,{a:M,c:'money'})}${Sel('Currency','cur',p.cur||'MAD',CUR)}</div>${F('Given to','to',p.to,{h:'Optional'})}${F('Date','t',p.t,{a:'type="date"'})}
   ${nw&&!q.k?`<p class="note" style="margin-bottom:16px">This fixes the amount for ${p.y} at ${mad(q.due)}, so it will not shift when your balance drops after paying.</p>`:''}
   <button class="btn">Save payment</button>${nw?'':`<button type="button" class="btn bad" data-a="delpay" data-id="${esc(p.id)}">Delete payment</button>`}`,v=>{const m=num(v.mad);if(!(m>0))return'Enter an amount above zero.';if(!v.t)return'Choose a date.';
-   if(nw)fixYear();put('pays',{id:p.id||id(),y:p.y,mad:m,t:v.t,to:v.to.trim()});close();toast('Payment saved')})}
+   if(nw)fixYear();put('pays',{id:p.id||id(),y:p.y,amt:m,cur:v.cur,mad:m*(!nw&&v.cur===(p.cur||'MAD')&&p.amt?p.mad/p.amt:S.prices.rates[v.cur]),t:v.t,to:v.to.trim()});close();toast('Payment saved')})}
 function zsetSheet(){const s=S.set;const f=sheet('Zakat rules',`
   <fieldset class="f"><legend>Your yearly zakat date (Hijri)</legend><div class="half">${`<select name="day" aria-label="Day">${Array.from({length:29},(_,i)=>`<option${i+1===s.day?' selected':''}>${i+1}</option>`).join('')}</select><select name="month" aria-label="Month">${HM.map((m,i)=>`<option value="${i+1}"${i+1===s.month?' selected':''}>${m}</option>`).join('')}</select>`}</div><small>Today is ${(h=>`${h.d} ${HM[h.m-1]} ${h.y}`)(hij(new Date()))}.</small></fieldset>
   ${Seg('Nisab','nisab',s.nisab,[['silver','Silver, 595 g'],['gold','Gold, 85 g']],`The 2025 Moroccan fatwa recommends silver and allows gold. Today: ${fmt(595*S.prices.silver)} or ${fmt(85*S.prices.gold)} MAD.`)}
@@ -477,9 +489,10 @@ function settingsSheet(){const s=L.sync,p=S.prices;sheet('Settings',`
   <button type="button" class="row" data-a="backup"><span><b>Download a backup</b><em>${key?'Encrypted with your passcode':'A readable file. Keep it private.'}</em></span></button>
   <button type="button" class="row" data-a="restore"><span><b>Open a backup file</b><em>Adds to what is already here</em></span></button>
   <button type="button" class="row" data-a="wipe"><span><b class="down">Erase this device</b><em>Does not touch the synced copy</em></span></button>`)}
+function safeSheet(){sheet('Keep it safe',`<p class="note" style="margin-bottom:8px">If you lose this phone or clear the browser, anything stored only here is lost. Sync keeps an encrypted copy in your own private GitHub repository.</p><button type="button" class="row" data-a="passset"><span><b>1. Set a passcode</b><em>${key?'Done':'Encrypts everything'}</em></span></button><button type="button" class="row" data-a="syncset"><span><b>2. Turn on sync</b><em>Saves every change by itself</em></span></button><button type="button" class="row" data-a="backup"><span><b>Or download a backup file</b><em>A manual copy, asked for every two weeks</em></span></button>`)}
 function syncSheet(){const s=L.sync||{repo:'',token:''};sheet('Sync between devices',`${key?'':'<div class="warn">Set a passcode first if you can. It encrypts both the token on this device and the synced file.</div>'}
   <p class="note">Use a separate <b>private</b> repository for your data, never the one that hosts this page.</p>
-  <p class="note" style="margin-bottom:16px">On GitHub, open Settings, Developer settings, Fine-grained tokens. Limit the token to that one repository, with Contents set to read and write.</p>
+  <p class="note" style="margin-bottom:16px">1. <a href="https://github.com/new?name=hsab-data&visibility=private" target="_blank" rel="noopener">Create the private repository</a> and tick "Add a README".<br>2. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token</a>. Limit it to that one repository, with Contents set to read and write.<br>3. Paste both below.</p>
   ${F('Private repository','repo',s.repo,{a:'autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username/hsab-data"'})}${F('Token','token',s.token,{a:'type="password" autocomplete="off"'})}
   <button class="btn">${L.sync?'Save and sync':'Connect and sync'}</button>${L.sync?'<button type="button" class="btn bad" data-a="unsync">Disconnect this device</button>':''}`,async v=>{
    const repo=v.repo.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,'').replace(/\.git$/,'');if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!v.token.trim())return'Enter username/repository and a token.';
@@ -503,15 +516,16 @@ const restore=d=>{S=merge(S,valid(d));ui.lay=80;save();if(dlg.open)dlg.close();g
 const A={
  tab:i=>go(i),back:()=>go('spend'),open:i=>go('spend',i),pick:i=>{ui.proj=i;render()},more:()=>{ui.show+=100;render()},
  hide:()=>{ui.hide=!ui.hide;try{localStorage.setItem('hsab.hide',ui.hide?1:'')}catch{}render()},
- close,add:()=>ui.tab==='spend'&&ui.open?entrySheet():addSheet(),settings:settingsSheet,syncset:syncSheet,passset:passSheet,priceset:priceSheet,zset:zsetSheet,
+ close,add:()=>ui.tab==='spend'&&ui.open?entrySheet():addSheet(),settings:settingsSheet,safe:safeSheet,syncset:syncSheet,passset:passSheet,priceset:priceSheet,zset:zsetSheet,
  newentry:()=>entrySheet(),entry:i=>entrySheet(S.entries[i]),newproj:()=>projSheet(),editproj:i=>projSheet(S.projects[i]),newasset:()=>assetSheet(),asset:i=>assetSheet({...S.assets[i]}),
  pay:()=>paySheet(),editpay:i=>paySheet(S.pays[i]),fix:()=>{fixYear();render();toast('Amount fixed for this year')},unfix:()=>{const l={...S.set.locks};delete l[cycle().y];setS({locks:l});render()},
- delentry:i=>{del('entries',i);close();toast('Payment deleted')},delasset:i=>{del('assets',i);close();toast('Deleted')},delpay:i=>{del('pays',i);close();toast('Payment deleted')},
+ delentry:i=>{const u=del('entries',i);close();toast('Payment deleted',u)},delasset:i=>{const u=del('assets',i);close();toast('Deleted',u)},delpay:i=>{const u=del('pays',i);close();toast('Payment deleted',u)},
+ repeat:i=>entrySheet(null,null,S.entries[i]),amt:i=>{$('#f_amount').value=i},move:i=>moveAsset(i),
  delproj:i=>ask('Delete this project?',`This also deletes its ${plural(entries(i).length,'payment')}. It cannot be undone.`,'Delete project',()=>{entries(i).forEach(e=>del('entries',e.id));del('projects',i);ui.open=null;close()}),
  csv:i=>pickFile('.csv,.tsv,.txt,text/csv',t=>{const r=csvEntries(t,i);if(!r.out.length)throw Error(r.skip?'Every row is already in this project.':'No rows with an amount and a date were found.');
    ask(`Import ${plural(r.out.length,'payment')}?`,`They total ${mad(sum(r.out))}.${r.skip?` ${plural(r.skip,'row')} already here will be skipped.`:''}${r.bad?` ${plural(r.bad,'row')} without a valid amount or date will be left out.`:''}`,'Import payments',()=>{r.out.forEach(e=>{e.u=Date.now();S.entries[e.id]=e});save();ui.lay=80;close();scrollTo(0,0);toast('Payments imported')})}),
  export:i=>{const q=s=>{s=String(s??'');if(/^[=+\-@\t]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};download(S.projects[i].name.replace(/[^\p{L}\d]+/gu,'_')+'.csv','\uFEFF'+['date,amount,currency,mad,method,paid to,comment',...entries(i).map(e=>[e.t.replace('T',' '),e.amount,e.cur,emad(e).toFixed(2),q(e.method),q(e.payee),q(e.note)].join(','))].join('\r\n'),'text/csv')},
- backup:async()=>{download(`hsab-backup-${today()}.json`,JSON.stringify(key?{hsab:1,enc:await seal(S)}:{hsab:1,data:S}),'application/json');toast('Backup downloaded')},
+ backup:async()=>{download(`hsab-backup-${today()}.json`,JSON.stringify(key?{hsab:1,enc:await seal(S)}:{hsab:1,data:S}),'application/json');L.bk=new Date().toISOString();persist();toast('Backup downloaded')},
  restore:()=>pickFile('.json,application/json',async t=>{let f;try{f=JSON.parse(t)}catch{throw Error('This is not a Hsab backup file.')}
    if(!f.enc)return restore(f.data);
    sheet('Open encrypted backup',`${F('Passcode of this backup','a','',{a:'type="password"'})}<button class="btn">Open backup</button>`,async v=>{let d;try{d=await unseal(f.enc,v.a)}catch{return'That passcode does not open this backup.'}restore(d)})}),
