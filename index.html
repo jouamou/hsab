@@ -47,6 +47,8 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:14px;color:#E3E4F7}
 .key i{display:inline-block;width:11px;height:11px;margin-right:7px;transform:rotate(45deg)}
 .pad{padding:0 20px}
+.parts{margin-top:14px;border-top:1px solid #4A4D8C}.parts button{display:flex;padding:0;justify-content:space-between;gap:14px;width:100%;min-height:48px;align-items:center;text-align:left;border-bottom:1px solid #3A3C78;color:#fff;font-size:15px}.parts span:last-child{white-space:nowrap;font-weight:500}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:26px 0 8px;border-bottom:2px solid var(--ink)}.gh b{white-space:nowrap;font-weight:600}
 h2{font-size:19px;font-weight:600;letter-spacing:-.01em}
 .sec{display:flex;align-items:center;justify-content:space-between;margin:30px 0 8px;min-height:44px;gap:12px}
 .link{color:var(--blue);font-weight:500;min-height:44px;padding:0 4px;font-size:15px}
@@ -287,18 +289,20 @@ function readNote(s){s=String(s||'').trim();let method='Other';
   if(/virement|transfer/i.test(s))method='Transfer';else if(/cash|esp[eè]ces/i.test(s))method='Cash';else if(/ch[eè]que|check/i.test(s))method='Cheque';else if(/card|carte/i.test(s))method='Card';
   let payee=s.replace(/virement|transfer|cash|esp[eè]ces|ch[eè]que|check|card|carte/ig,'').trim(),flag='';
   if(CUR.includes(payee.toUpperCase())&&payee.toUpperCase()!=='MAD'){flag=`Is this amount in ${payee.toUpperCase()} or MAD?`;payee=''}
-  return{method,payee,flag}}
+  let note='';const cut=payee.match(/^(.+?)\s+-\s+(.+)$/);if(cut){payee=cut[1];note=cut[2]}
+  if(method==='Other'&&payee){note=s;payee=''}
+  return{method,payee,flag,note}}
 function csvEntries(text,p){
   const rows=parseCSV(text);if(!rows.length)throw Error('This file is empty.');
   const h=rows[0].map(x=>x.trim().toLowerCase()),f=re=>h.findIndex(x=>re.test(x));
   const ia=f(/^(value|amount|montant|valeur|mad)/),id_=f(/^date/),in_=f(/^(note|description|libell|payee|label|paid to)/),ic=f(/^(currency|devise)/),im=f(/^method/),im2=f(/^comment/);
   if(ia<0||id_<0)throw Error('The first row needs a "value" or "amount" column and a "date" column.');
   const have=new Set(list('entries').filter(e=>e.p===p).map(e=>e.t+'|'+e.amount)),out=[];let skip=0,bad=0;
-  for(const r of rows.slice(1)){const amount=num(r[ia]),t=parseDate(r[id_]);if(!(amount>0)||!t){bad++;continue}
+  for(const r of rows.slice(1)){const amount=num(r[ia]),t=parseDate(r[id_]);if(!amount||!t){bad++;continue}
     if(have.has(t+'|'+amount)){skip++;continue}
     const n=readNote(in_<0?'':r[in_]),cur=ic>=0&&CUR.includes(r[ic].trim())?r[ic].trim():'MAD';
-    if(im>=0&&r[im].trim()){n.method=r[im].trim();n.payee=in_<0?'':r[in_].trim();n.flag=''}
-    out.push({id:id(),p,t,amount,cur,rate:S.prices.rates[cur]||1,method:n.method,payee:n.payee,note:im2>=0?r[im2].trim():'',flag:n.flag})}
+    if(im>=0&&r[im].trim()){n.method=r[im].trim();n.payee=in_<0?'':r[in_].trim();n.note=n.flag=''}
+    out.push({id:id(),p,t,amount,cur,rate:S.prices.rates[cur]||1,method:n.method,payee:n.payee,note:(im2>=0&&r[im2].trim())||n.note,flag:n.flag})}
   return{out,skip,bad}}
 
 /* ---------- money helpers ---------- */
@@ -307,7 +311,7 @@ const entries=p=>list('entries').filter(e=>e.p===p).sort((a,b)=>b.t.localeCompar
 const sum=a=>a.reduce((t,e)=>t+emad(e),0);
 const TC=['#EFA91F','#7A70FF','#2DB593','#F0719B','#5CC4F0','#D9DBF2'];
 function tiles(p,es){
-  const tot=sum(es),target=Math.max(tot,p.budget||0);if(!tot)return'';
+  const tot=sum(es),target=Math.max(tot,p.budget||0);if(!(tot>0))return'';
   const unit=[100,250,500,1000,2500,5000,10000,25000,50000,100000,250000,500000,1e6,5e6,1e7,5e7,1e8].find(u=>target/u<=80)||1e9;
   const years=[...new Set(es.map(e=>e.t.slice(0,4)))].sort(),asc=[...es].reverse(),cols=10;
   const count=tot/unit,full=Math.max(1,Math.floor(count+1e-9)),goal=Math.ceil((p.budget||0)/unit-1e-9);
@@ -325,19 +329,22 @@ function tiles(p,es){
 /* ---------- views ---------- */
 const top_=(t,back)=>`<div class="top">${back?`<button class="ib" data-a="back" aria-label="Back">${I.back}</button>`:''}<h1>${esc(t)}</h1>
  <button class="ib" data-a="hide" aria-label="${ui.hide?'Show':'Hide'} amounts" aria-pressed="${ui.hide}">${ui.hide?I.off:I.eye}</button><button class="ib" data-a="settings" aria-label="Settings">${I.gear}</button></div>`;
-const eRow=(e,pn)=>`<button class="row" data-a="entry" data-id="${esc(e.id)}"><span><b>${esc(e.payee||e.note||e.method)}</b><em>${[pn,dfmt(e.t),e.payee||e.note?e.method:''].filter(Boolean).map(esc).join(', ')}</em>${e.flag?`<i class="flag" style="font-style:normal">${esc(e.flag)}</i>`:''}</span><span class="amt">${mad(emad(e))}${e.cur!=='MAD'?`<em><span class="m">${n2.format(e.amount)}</span> ${esc(e.cur)}</em>`:''}</span></button>`;
+const eRow=(e,pn)=>`<button class="row" data-a="entry" data-id="${esc(e.id)}"><span><b>${esc(e.payee||e.note||'No description')}</b><em>${[pn,dfmt(e.t),e.method==='Other'?'':e.method,e.payee?e.note:'',e.amount<0?'money back':''].filter(Boolean).map(esc).join(', ')}</em>${e.flag?`<i class="flag" style="font-style:normal">${esc(e.flag)}</i>`:''}</span><span class="amt">${mad(emad(e))}${e.cur!=='MAD'?`<em><span class="m">${n2.format(e.amount)}</span> ${esc(e.cur)}</em>`:''}</span></button>`;
 const projects=()=>list('projects').sort((a,b)=>(a.made||0)-(b.made||0));
+const groupsOf=()=>[...new Set(projects().map(p=>p.group).filter(Boolean))].filter(g=>projects().filter(p=>p.group===g).length>1);
+const gEntries=g=>projects().filter(p=>p.group===g).flatMap(p=>entries(p.id)).sort((a,b)=>b.t.localeCompare(a.t));
 const latest=p=>entries(p.id)[0]?.t||'';
 const V={
  home(){const ps=projects();
   if(!ps.length&&!list('assets').length)return`<header class="court">${top_('Hsab')}<svg class="tiles" viewBox="0 0 200 60" aria-hidden="true">${Array.from({length:30},(_,i)=>`<path d="${star(i%10*20+10,Math.floor(i/10)*20+10,9.4)}" fill="none" stroke="#5558A0" stroke-width=".6"/>`).join('')}</svg></header>
    <div class="pad empty"><h2>Start your ledger</h2><p class="note">Track what you build, buy and own, and see the zakat due on it. Everything stays on this device unless you turn on sync.</p>
    <button class="btn" data-a="restore">Open my backup file</button><button class="btn alt" data-a="newproj">Create a project</button><button class="btn alt" data-a="settings">Sync from another device</button></div>`;
-  const p=S.projects[ui.proj]&&!S.projects[ui.proj].x?S.projects[ui.proj]:[...ps].sort((a,b)=>latest(b).localeCompare(latest(a)))[0];
-  const es=p?entries(p.id):[],z=zstate(),as=list('assets'),own=as.filter(a=>a.kind!=='debt').reduce((t,a)=>t+val(a),0),owe=as.filter(a=>a.kind==='debt').reduce((t,a)=>t+val(a),0);
+  const gs=groupsOf(),one=S.projects[ui.proj]&&!S.projects[ui.proj].x?S.projects[ui.proj]:null,rct=[...ps].sort((a,b)=>latest(b).localeCompare(latest(a)))[0];
+  const g=one?null:gs.find(x=>'g:'+x===ui.proj)||(gs.includes(rct?.group)?rct.group:null),p=g?{name:g}:one||rct,parts=g?ps.filter(q=>q.group===g):[];
+  const es=g?gEntries(g):p?entries(p.id):[],z=zstate(),as=list('assets'),own=as.filter(a=>a.kind!=='debt').reduce((t,a)=>t+val(a),0),owe=as.filter(a=>a.kind==='debt').reduce((t,a)=>t+val(a),0);
   const rec=list('entries').sort((a,b)=>b.t.localeCompare(a.t)).slice(0,4);
-  return`<header class="court">${top_('Hsab')}${ps.length>1?`<div class="chips">${ps.map(q=>`<button class="chip" data-a="pick" data-id="${esc(q.id)}" aria-pressed="${q===p}">${esc(q.name)}</button>`).join('')}</div>`:''}
-   ${p?`<p class="big">${mad(sum(es)).replace(' MAD','<small>MAD</small>')}</p><p class="sub">spent on ${esc(p.name)}${p.budget?`, ${Math.round(sum(es)/p.budget*100)}% of budget`:''}</p>${tiles(p,es)}`:'<p class="sub">No projects yet.</p>'}</header>
+  return`<header class="court">${top_('Hsab')}${ps.length>1?`<div class="chips">${gs.map(x=>`<button class="chip" data-a="pick" data-id="${esc('g:'+x)}" aria-pressed="${x===g}">${esc(x)}, all</button>`).join('')}${ps.map(q=>`<button class="chip" data-a="pick" data-id="${esc(q.id)}" aria-pressed="${q===p}">${esc(q.name)}</button>`).join('')}</div>`:''}
+   ${p?`<p class="big">${mad(sum(es)).replace(' MAD','<small>MAD</small>')}</p><p class="sub">spent on ${esc(p.name)}${p.budget?`, ${Math.round(sum(es)/p.budget*100)}% of budget`:''}</p>${tiles(p,es)}${parts.length?`<div class="parts">${parts.map(q=>`<button data-a="open" data-id="${esc(q.id)}"><span>${esc(q.name)}</span><span>${mad(sum(entries(q.id)))}</span></button>`).join('')}</div>`:''}`:'<p class="sub">No projects yet.</p>'}</header>
    ${!L.sync&&(!L.bk||(Date.now()-new Date(L.bk))/864e5>14)?`<button class="save" data-a="safe"><span>Saved on this device only.</span><b>Keep it safe</b></button>`:''}<button class="zbar" data-a="tab" data-id="zakat"><div>${as.length?`<b>${mad(z.left)}</b><span>zakat ${z.k||z.c.past?'left to pay':'estimate'}, due ${dfmt(z.c.date)}</span>`:`<b>Set up zakat</b><span>Add your savings and investments to see what is due</span>`}</div>${I.chev}</button>
    <div class="pad"><div class="sec"><h2>Investments</h2><button class="link" data-a="tab" data-id="invest">${as.length?'See all':'Add'}</button></div>
    ${as.length?`<div class="bl"><span>Owned</span><span>${mad(own)}</span></div>${owe?`<div class="bl"><span>Owed to others</span><span>${mad(owe)}</span></div>`:''}`:'<p class="note">Savings, shares, sukuk, gold and property go here.</p>'}
@@ -345,16 +352,16 @@ const V={
  spend(){if(ui.open&&S.projects[ui.open]&&!S.projects[ui.open].x)return V.project(S.projects[ui.open]);
   const ps=projects(),t=ps.reduce((s,p)=>s+sum(entries(p.id)),0);
   return`<header class="court">${top_('Spending')}<p class="big">${mad(t).replace(' MAD','<small>MAD</small>')}</p><p class="sub">across ${plural(ps.length,'project')}</p></header>
-  <div class="pad">${ps.map(p=>{const es=entries(p.id);return`<button class="row" data-a="open" data-id="${esc(p.id)}"><span><b>${esc(p.name)}</b><em>${es.length?`${plural(es.length,'payment')}, last ${dfmt(es[0].t)}`:'No payments yet'}</em></span><span class="amt">${mad(sum(es))}</span></button>`}).join('')}
+  <div class="pad">${[...groupsOf(),null].map(g=>{const q=ps.filter(p=>g?p.group===g:!groupsOf().includes(p.group));return(g?`<div class="gh"><h2>${esc(g)}</h2><b>${mad(sum(gEntries(g)))}</b></div>`:q.length&&groupsOf().length?'<div class="gh"><h2>Other projects</h2></div>':'')+q.map(p=>{const es=entries(p.id);return`<button class="row" data-a="open" data-id="${esc(p.id)}"><span><b>${esc(p.name)}</b><em>${es.length?`${plural(es.length,'payment')}, last ${dfmt(es[0].t)}`:'No payments yet'}</em></span><span class="amt">${mad(sum(es))}</span></button>`}).join('')}).join('')}
   <div style="margin-top:22px"><button class="btn alt" data-a="newproj">Add a project</button></div><p class="note" style="margin-top:14px">A project is anything big you pay for over time: a build, a car, a wedding, a renovation.</p></div>`},
- project(p){const es=entries(p.id),t=sum(es),by={};es.forEach(e=>{const k=e.payee||'Not named';by[k]=(by[k]||0)+emad(e)});
+ project(p){const es=entries(p.id),t=sum(es),by={};es.forEach(e=>{const k=e.payee||e.note||'No description';by[k]=(by[k]||0)+emad(e)});
   const tops=Object.entries(by).sort((a,b)=>b[1]-a[1]);let m='',h='';
   const mt={};es.forEach(e=>{const k=e.t.slice(0,7);mt[k]=(mt[k]||0)+emad(e)});
   for(const e of es.slice(0,ui.show)){const k=e.t.slice(0,7);if(k!==m){m=k;h+=`<div class="month"><span>${dfmt(k+'-01',{month:'long',year:'numeric'})}</span><span>${mad(mt[k])}</span></div>`}h+=eRow(e)}
   const pur={use:'For personal use: no zakat on the property or vehicle itself.',rent:'To rent out: no zakat on the property. Rent you save counts as cash.',sell:'To resell later: zakat is due once, for one year, when you sell it.'}[p.purpose];
   return`<header class="court">${top_(p.name,1)}<p class="big">${mad(t).replace(' MAD','<small>MAD</small>')}</p>
   <p class="sub">${p.budget?(t<=p.budget?`${mad(p.budget-t)} left of ${mad(p.budget)}`:`${mad(t-p.budget)} over the ${mad(p.budget)} budget`):`${plural(es.length,'payment')}. No budget set.`}</p>${tiles(p,es)}</header>
-  <div class="pad">${tops.length?`<div class="sec"><h2>Paid to</h2></div>${tops.slice(0,8).map(([k,v])=>`<div class="bl"><span>${esc(k)}</span><span>${mad(v)}</span></div><div class="bar"><i style="width:${Math.max(1,v/tops[0][1]*100)}%"></i></div>`).join('')}`:''}
+  <div class="pad">${tops.length?`<div class="sec"><h2>Where it went</h2></div>${tops.slice(0,8).map(([k,v])=>`<div class="bl"><span>${esc(k)}</span><span>${mad(v)}</span></div><div class="bar"><i style="width:${v>0?Math.max(1,v/tops[0][1]*100):0}%"></i></div>`).join('')}`:''}
   <p class="note">${pur}</p>
   <div class="sec"><h2>Payments</h2><button class="link" data-a="csv" data-id="${esc(p.id)}">Import CSV</button></div>
   ${h||'<p class="note">No payments yet. Tap the plus button to add one, or import a CSV with value, note and date columns.</p>'}
@@ -427,26 +434,28 @@ function entrySheet(e,p,from){const ps=projects(),nw=!e;if(!ps.length)return pro
   const last=entries(p||ui.open||ps[0].id)[0];
   e=e||{p:p||ui.open||ui.proj||[...ps].sort((a,b)=>latest(b).localeCompare(latest(a)))[0].id,amount:'',cur:'MAD',t:today(),method:last?.method||'Transfer',payee:last?.payee||'',note:''};
   if(from)Object.assign(e,{p:from.p,amount:from.amount,cur:from.cur,method:from.method,payee:from.payee});
-  const freq={};list('entries').filter(x=>x.cur==='MAD').forEach(x=>freq[x.amount]=(freq[x.amount]||0)+1);const common=Object.entries(freq).filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>+x[0]);
+  const freq={};list('entries').filter(x=>x.cur==='MAD'&&x.amount>0).forEach(x=>freq[x.amount]=(freq[x.amount]||0)+1);const common=Object.entries(freq).filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>+x[0]);
   const pay=[...new Set(list('entries').map(x=>x.payee).filter(Boolean))];
   const f=sheet(nw?'Add a payment':'Edit payment',`${e.flag?`<div class="warn">${esc(e.flag)} Pick the right currency and save.</div>`:''}
-  <div class="two">${F('Amount','amount',e.amount,{c:'money',a:M+(nw?' autofocus':'')})}${Sel('Currency','cur',e.cur,CUR)}</div>
+  <div class="two">${F('Amount','amount',e.amount?Math.abs(e.amount):'',{c:'money',a:M+(nw?' autofocus':'')})}${Sel('Currency','cur',e.cur,CUR)}</div>
   ${nw&&common.length?`<div class="quick">${common.map(x=>`<button type="button" data-a="amt" data-id="${x}">${fmt(x)}</button>`).join('')}</div>`:''}
   ${F('Paid to','payee',e.payee,{a:'list="pl" autocomplete="off"'})}<datalist id="pl">${pay.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
   ${Sel('Project','p',e.p,ps.map(x=>[x.id,x.name]))}
   <div class="half">${F('Date','t',e.t.slice(0,10),{a:'type="date"'})}${Sel('Paid by','method',e.method,['Transfer','Cash','Cheque','Card','Other'])}</div>
   ${F('Note','note',e.note,{h:'Optional'})}
+  ${Seg('Direction','dir',e.amount<0?'in':'out',[['out','I paid'],['in','Money came back']])}
   <button class="btn">Save payment</button>${nw?'':`<button type="button" class="btn alt" data-a="repeat" data-id="${esc(e.id)}">Repeat this payment today</button><button type="button" class="btn bad" data-a="delentry" data-id="${esc(e.id)}">Delete payment</button>`}`,v=>{
-    const amount=num(v.amount);if(!(amount>0))return'Enter an amount above zero.';if(!v.t)return'Choose a date.';
+    let amount=num(v.amount);if(!(amount>0))return'Enter an amount above zero.';if(!v.t)return'Choose a date.';if(v.dir==='in')amount=-amount;
     const t=v.t===e.t.slice(0,10)&&!nw?e.t:v.t, rate=v.cur===e.cur&&e.rate?e.rate:S.prices.rates[v.cur]||1;
     const before=sum(entries(v.p));put('entries',{id:e.id||id(),p:v.p,t,amount,cur:v.cur,rate,method:v.method,payee:v.payee.trim(),note:v.note.trim()});
     if(nw){ui.proj=v.p;ui.lay=Math.min(12,Math.max(1,Math.round((sum(entries(v.p))-before)/50000)));if(ui.tab!=='spend')ui.tab='home';else ui.open=v.p}
     close();if(nw)scrollTo(0,0);toast('Payment saved')})}
 function projSheet(p){const nw=!p;p=p||{name:'',budget:'',purpose:'use'};
   sheet(nw?'Create a project':'Edit project',`${F('Name','name',p.name,{a:'autocomplete="off" placeholder="Car"'})}${F('Budget in MAD','budget',p.budget||'',{a:M,h:'Optional. Shows how much is left.'})}
+  ${F('Part of','group',p.group||'',{a:'list="gl" autocomplete="off"',h:'Optional. Projects with the same name here are listed together with one total.'})}<datalist id="gl">${[...new Set(projects().flatMap(x=>[x.group,x.name]).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
   ${Seg('Purpose','purpose',p.purpose,[['use','Personal use'],['rent','Rent out'],['sell','Resell']],'Explains how zakat treats it.')}
   <button class="btn">${nw?'Create project':'Save project'}</button>${nw?'':`<button type="button" class="btn bad" data-a="delproj" data-id="${esc(p.id)}">Delete project</button>`}`,v=>{
-   if(!v.name.trim())return'Give the project a name.';const r={...p,id:p.id||id(),made:p.made||Date.now(),name:v.name.trim(),budget:num(v.budget)||0,purpose:v.purpose};put('projects',r);if(nw){ui.tab='spend';ui.open=r.id}close();toast('Project saved')})}
+   if(!v.name.trim())return'Give the project a name.';const r={...p,id:p.id||id(),made:p.made||Date.now(),name:v.name.trim(),budget:num(v.budget)||0,group:v.group.trim(),purpose:v.purpose};put('projects',r);if(nw){ui.tab='spend';ui.open=r.id}close();toast('Project saved')})}
 let moveAsset=()=>{};
 function assetSheet(a){const nw=!a;a=a||{kind:'cash',cur:list('assets').sort((x,y)=>y.u-x.u)[0]?.cur||'SAR',karat:24};const g0=KINDS[a.kind].g,mv=!nw&&(a.kind==='cash'||g0==='debt'||g0==='owed');
   const draw=k=>{const g=KINDS[k].g,metal=g==='metal',debt=g==='debt';return`
