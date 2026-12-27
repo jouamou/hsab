@@ -6,16 +6,16 @@ A mobile-first ledger for big expenses, investments and zakat (Maliki, following
 
 ## Use it
 1. Open the page on your phone and choose "Add to Home Screen".
-2. Open a backup file, or create a project and import a CSV with `value`, `note` and `date` columns.
+2. Open a backup file, or create a project and, from its menu, import a CSV with `value`, `note` and `date` columns.
 3. Add savings, investments and debts, then set your Hijri zakat date.
 
 ## Copy to another device
 Settings, Copy to another device. One device shows a moving QR code, the other scans it. The content is encrypted with your 6-digit code and nothing goes online.
 
 ## Automatic sync (optional)
-1. In the app, tap Keep it safe. Create a separate **private** repository, for example `hsab-data`, with a README so it is not empty.
+1. Create a separate **private** repository, for example `hsab-data`, with a README so it is not empty.
 2. Create a fine-grained token limited to that repository, with Contents set to read and write.
-3. In the app, set a 6-digit code, then enter both under Settings, Automatic sync. Repeat on each device with the same code.
+3. In the app, set a 6-digit code, then enter both under Settings, Backups, Save online by itself. Repeat on each device with the same code.
 
 The app refuses to sync to a public repository.
 
