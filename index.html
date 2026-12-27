@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://api.gold-api.com https://open.er-api.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.github.com https://api.gold-api.com https://open.er-api.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1B1C45">
@@ -54,6 +54,7 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 .chart{display:flex;gap:4px;margin:12px 0 8px}.chart button{flex:1;min-width:0;padding:0}.chart span{display:flex;align-items:flex-end;height:130px;border-bottom:1.5px solid var(--soft)}.chart i{display:block;width:100%;max-width:44px;margin:auto auto 0;background:var(--blue)}.chart:has([aria-pressed=true]) button:not([aria-pressed=true]) i{opacity:.35}.chart em{display:block;font-style:normal;font-size:13px;color:var(--soft);padding-top:5px}
 .cat{display:block;width:100%;text-align:left;padding:4px 0}.cat .bar{display:block;margin:6px 0 8px}
 .got{border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px;min-height:84px}.got b{display:block;font-size:20px;font-weight:600}.got p{font-size:15px;color:var(--soft)}
+.qr{display:block;width:100%;max-width:400px;aspect-ratio:1;margin:0 auto;border-radius:12px;background:#fff;object-fit:cover}canvas.qr{image-rendering:pixelated}video.qr{background:#000}
 .pin{letter-spacing:.5em!important;text-align:center}.dots{display:flex;gap:10px;justify-content:center}.dots svg{width:30px}.dots path{fill:none;stroke:#7F82C4;stroke-width:1.5}.dots .on path{fill:#EFA91F;stroke:#EFA91F}
 .lock h1{font-size:22px;font-weight:600;text-align:center}.lock #pe{min-height:24px;text-align:center}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:290px!important}.keys button{min-height:68px;border-radius:14px;background:var(--night2);font-size:27px;display:grid;place-items:center}.keys button:active{background:#4A4D8C}.keys svg{width:26px;fill:none;stroke:currentColor;stroke-width:2}
 .parts{margin-top:14px;border-top:1px solid #4A4D8C}.parts button{display:flex;padding:0;justify-content:space-between;gap:14px;width:100%;min-height:48px;align-items:center;text-align:left;border-bottom:1px solid #3A3C78;color:#fff;font-size:15px}.parts span:last-child{white-space:nowrap;font-weight:500}
@@ -356,7 +357,7 @@ function understand(raw){
   // an account or holding named in the text
   const words=s.trim().split(/\s+/),hit=(w,k)=>w===k||(k.length>=6&&w.length>=5&&k.startsWith(w));let acct=null,used=[];
   for(const a of list('assets')){if(['metal','none'].includes(KINDS[a.kind].g))continue;const tk=plain(a.name).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!STOP.has(w));if(!tk.length)continue;
-    const h=words.filter(w=>tk.some(k=>hit(plain(w),k)));if(h.length&&h.length>used.length&&(['debt','owed'].includes(KINDS[a.kind].g)?tk.every(k=>words.some(w=>hit(plain(w),k))):1)){acct=a;used=h}}
+    const h=words.filter(w=>tk.some(k=>hit(plain(w),k)));if(h.length&&(h.length>used.length||h.length===used.length&&/\bmain\b/.test(plain(a.name)))&&(['debt','owed'].includes(KINDS[a.kind].g)?tk.every(k=>words.some(w=>hit(plain(w),k))):1)){acct=a;used=h}}
   s=' '+words.filter(w=>!used.includes(w)).join(' ')+' ';
   m=s.match(/\s([+-]?)\s?(\d{1,3}(?:[ .,\u00a0]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)?)\s?(k|m)?(?=\s|sar|mad|dhs?|eur|usd|gbp|aed)/i);if(!m)return{need:'an amount'};
   const amount=money(m[2])*({k:1e3,m:1e6}[(m[3]||'').toLowerCase()]||1),sign=m[1];s=s.replace(m[0],' ');
@@ -435,7 +436,7 @@ const V={
  home(){const ps=projects();
   if(!ps.length&&!list('assets').length)return`<header class="court">${top_('Hsab')}<svg class="tiles" viewBox="0 0 200 60" aria-hidden="true">${Array.from({length:30},(_,i)=>`<path d="${star(i%10*20+10,Math.floor(i/10)*20+10,9.4)}" fill="none" stroke="#5558A0" stroke-width=".6"/>`).join('')}</svg></header>
    <div class="pad empty"><h2>Start your ledger</h2><p class="note">Track what you build, buy and own, and see the zakat due on it. Everything stays on this device unless you turn on sync.</p>
-   <button class="btn" data-a="restore">Open my backup file</button><button class="btn alt" data-a="newproj">Create a project</button><button class="btn alt" data-a="settings">Sync from another device</button></div>`;
+   <button class="btn" data-a="restore">Open my backup file</button><button class="btn alt" data-a="newproj">Create a project</button><button class="btn alt" data-a="qrscan">Scan from another device</button></div>`;
   const as=list('assets'),own=as.filter(a=>a.kind!=='debt'),worth=own.reduce((t,a)=>t+val(a),0),owe=as.filter(a=>a.kind==='debt').reduce((t,a)=>t+val(a),0),z=zstate(),need=as.filter(a=>a.value==null&&!a.grams);
   const mix=[['Bank accounts',['cash']],['Shares and funds',['shares','sukuk','crypto']],['Gold and silver',['gold','silver','jewel']],['Property and trade',['trade','resale','rent']],['Owed to me',['owed']]].map(([n,k])=>[n,own.filter(a=>k.includes(a.kind)).reduce((t,a)=>t+Math.max(0,val(a)),0)]),mt=mix.reduce((t,x)=>t+x[1],0);
   const rec=list('entries').sort((a,b)=>b.t.localeCompare(a.t)).slice(0,4);
@@ -514,12 +515,12 @@ const go=(t,o)=>{ui.tab=t;ui.open=o||null;ui.show=40;render();scrollTo(0,0)};
 
 /* ---------- sheets ---------- */
 const dlg=$('#dlg');
-function sheet(title,body,onSubmit){
+function sheet(title,body,onSubmit){stopQR();
   dlg.innerHTML=`<form novalidate><div class="sh"><h2 id="dt">${esc(title)}</h2><button type="button" class="ib" data-a="close" aria-label="Close">${I.x}</button></div><div class="sb">${body}</div></form>`;
   if(!dlg.open)dlg.showModal();dlg.scrollTop=0;
   const f=$('form',dlg);f.onsubmit=async e=>{e.preventDefault();if(!onSubmit)return;const err=await onSubmit(Object.fromEntries(new FormData(f)),f);if(typeof err==='string')toast(err)};return f}
 const close=()=>{dlg.close();render()};
-dlg.addEventListener('close',render);
+dlg.addEventListener('close',()=>{stopQR();render()});
 dlg.addEventListener('click',e=>{if(e.target===dlg)close()});
 const F=(l,n,v='',o={})=>`<div class="f"><label for="f_${n}">${l}</label><input id="f_${n}" name="${n}" value="${esc(v)}" ${o.a||''} ${o.c?`class="${o.c}"`:''}>${o.h?`<small>${o.h}</small>`:''}</div>`;
 const Sel=(l,n,v,os,h)=>`<div class="f"><label for="f_${n}">${l}</label><select id="f_${n}" name="${n}">${os.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`}).join('')}</select>${h?`<small>${h}</small>`:''}</div>`;
@@ -593,15 +594,53 @@ function zsetSheet(){const s=S.set;const f=sheet('Zakat rules',`
   ${Seg('Lunar year','hawl',s.hawl,[['single','One date for all'],['strict','Per holding']],'One date is simpler and pays early on newer savings. Per holding leaves out anything held under a lunar year, using its "held since" date.')}
   <button class="btn">Save rules</button>`,v=>{setS({day:+v.day,month:+v.month,nisab:v.nisab,rule:v.rule,hawl:v.hawl,surplus:num(v.surplus)||0,dateSet:true});close();toast('Rules saved')})}
 function settingsSheet(){const s=L.sync,p=S.prices;sheet('Settings',`
-  <button type="button" class="row" data-a="syncset"><span><b>Sync between devices</b><em>${s?`${esc(s.repo)}${L.err?'. '+esc(L.err):L.last?', last synced '+new Date(L.last).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):''}`:'Off. Uses a private GitHub repository.'}</em></span></button>
+  <button type="button" class="row" data-a="qr"><span><b>Copy to another device</b><em>Show or scan a QR code</em></span></button>
+  <button type="button" class="row" data-a="syncset"><span><b>Automatic sync</b><em>${s?`${esc(s.repo)}${L.err?'. '+esc(L.err):L.last?', last synced '+new Date(L.last).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):''}`:'Off. Uses a private GitHub repository.'}</em></span></button>
   <button type="button" class="row" data-a="passset"><span><b>Passcode</b><em>${key?'On. Data is encrypted.':'Off'}</em></span></button>
   <button type="button" class="row" data-a="priceset"><span><b>Gold, silver and exchange rates</b><em>From ${dfmt(p.d)}. Gold ${n2.format(p.gold)}, silver ${n2.format(p.silver)} MAD per gram</em></span></button>
   <button type="button" class="row" data-a="zset"><span><b>Zakat rules</b><em>Date, nisab and debts</em></span></button>
   <button type="button" class="row" data-a="backup"><span><b>Download a backup</b><em>${key?'Encrypted with your passcode':'A readable file. Keep it private.'}</em></span></button>
   <button type="button" class="row" data-a="restore"><span><b>Open a backup file</b><em>Adds to what is already here</em></span></button>
   <button type="button" class="row" data-a="wipe"><span><b class="down">Erase this device</b><em>Does not touch the synced copy</em></span></button>`)}
-function safeSheet(){sheet('Keep it safe',`<p class="note" style="margin-bottom:8px">If you lose this phone or clear the browser, anything stored only here is lost. Sync keeps an encrypted copy in your own private GitHub repository.</p><button type="button" class="row" data-a="passset"><span><b>1. Set a passcode</b><em>${key?'Done':'Encrypts everything'}</em></span></button><button type="button" class="row" data-a="syncset"><span><b>2. Turn on sync</b><em>Saves every change by itself</em></span></button><button type="button" class="row" data-a="backup"><span><b>Or download a backup file</b><em>A manual copy, asked for every two weeks</em></span></button>`)}
-function syncSheet(){const s=L.sync||{repo:'',token:''};sheet('Sync between devices',`${key?'':'<div class="warn">Set a passcode first if you can. It encrypts both the token on this device and the synced file.</div>'}
+/* ---------- copy between devices by QR code ----------
+   The ledger is compressed, encrypted with the 6-digit code and split over a loop of QR codes. Nothing goes over the internet. */
+let qrStop=null,afterPass=null;const stopQR=()=>{const f=qrStop;qrStop=null;f?.()};
+const lib=(n,g)=>window[g]?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src=n;e.onload=ok;e.onerror=()=>no(Error('Could not load the QR reader. Check your connection and try again.'));document.head.append(e)});
+const pipe=async(u,T)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new T('deflate-raw'))).arrayBuffer());
+async function qrPack(){const iv=crypto.getRandomValues(new Uint8Array(12)),plain=await pipe(te.encode(JSON.stringify({S,sync:L.sync,bk:1})),CompressionStream);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain)),o=new Uint8Array(33+ct.length);o[0]=pin?1:0;new DataView(o.buffer).setUint32(1,iter);o.set(salt,5);o.set(iv,21);o.set(ct,33);return b64(o)}
+async function qrOpen(t,p){const u=un64(t),it=new DataView(u.buffer).getUint32(1),sl=u.slice(5,21),k=p===pass&&b64(sl)===b64(salt)?key:await derive(p,sl,it);
+  return JSON.parse(td.decode(await pipe(new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(21,33)},k,u.slice(33))),DecompressionStream)))}
+function qrSheet(){sheet('Copy to another device',`<p class="note" style="margin-bottom:16px">Open Hsab on both devices. One shows the code, the other scans it. What you add on either side is kept.</p>
+  <button type="button" class="btn" data-a="qrshow">Show my QR code</button><button type="button" class="btn alt" data-a="qrscan">Scan a QR code</button>
+  <p class="note" style="margin-top:16px">Both devices match at the moment you scan. Later changes need a new scan.</p>`)}
+async function qrShow(){
+  if(!key){afterPass=qrShow;passSheet();return toast('Set a 6-digit code first. It protects what is in the QR code.')}
+  try{await lib('qr.js','qrcode');const t=await qrPack(),N=420,n=Math.ceil(t.length/N),sid=Math.random().toString(36).slice(2,6);
+    const mats=Array.from({length:n},(_,i)=>{const q=qrcode(0,'L');q.addData(`HSAB1|${sid}|${i}|${n}|${t.slice(i*N,(i+1)*N)}`);q.make();return q});
+    sheet('Scan this with the other device',`<canvas id="qr" class="qr" role="img" aria-label="Moving QR code"></canvas><p class="note" style="margin-top:14px">On the other device: Settings, Copy to another device, Scan a QR code. ${n>1?'The picture keeps changing. That is normal, so hold the camera still until it finishes.':''}</p><p class="note">It will ask for this device's code.</p><button type="button" class="btn alt" data-a="qrscan" style="margin-top:16px">Now scan the other device</button>`);
+    const c=$('#qr'),x=c.getContext('2d');let i=0;const draw=()=>{const q=mats[i++%n],m=q.getModuleCount(),z=Math.max(4,Math.floor(720/(m+8)));c.width=c.height=(m+8)*z;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';for(let a=0;a<m;a++)for(let b=0;b<m;b++)if(q.isDark(a,b))x.fillRect((b+4)*z,(a+4)*z,z,z)};
+    draw();const h=n>1?setInterval(draw,240):0;let w;navigator.wakeLock?.request('screen').then(l=>qrStop?w=l:l.release()).catch(()=>{});qrStop=()=>{clearInterval(h);w?.release()}
+  }catch(e){toast(e.message||'The QR code could not be made.')}}
+async function qrScan(){
+  let st;try{await lib('jsqr.js','jsQR');if(!navigator.mediaDevices?.getUserMedia)throw Error('This browser cannot use the camera.');
+    st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}})}
+  catch(e){return toast(e.name==='NotAllowedError'?'Camera access is off. Allow it for this page in your browser settings, then try again.':e.name==='NotFoundError'?'No camera found. Show the code on this device and scan it with your phone.':e.message||'The camera could not start.')}
+  if(!dlg.open)dlg.showModal();
+  sheet('Scan a QR code',`<video id="cam" class="qr" playsinline muted autoplay></video><div class="bar" style="margin:16px 0 8px"><i id="qb" style="width:0"></i></div><p class="note" id="qp" role="status">Point the camera at the code on the other device.</p>`);
+  const v=$('#cam');v.srcObject=st;let on=true,sid,parts={},n=0;qrStop=()=>{on=false;st.getTracks().forEach(t=>t.stop())};await v.play().catch(()=>{});
+  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+  const tick=()=>{if(!on)return;const w=v.videoWidth,h=v.videoHeight;if(w){const q=Math.min(w,h),z=Math.min(640,q);c.width=c.height=z;x.drawImage(v,(w-q)/2,(h-q)/2,q,q,0,0,z,z);const d=jsQR(x.getImageData(0,0,z,z).data,z,z,{inversionAttempts:'dontInvert'});
+      const m=d?.data.match(/^HSAB1\|(\w+)\|(\d+)\|(\d+)\|(.+)$/);if(m){if(m[1]!==sid){sid=m[1];parts={};n=+m[3]}parts[m[2]]=m[4];const g=Object.keys(parts).length;$('#qb').style.width=g/n*100+'%';$('#qp').textContent=`Reading, ${g} of ${n}. Hold still.`;
+        if(g===n){stopQR();navigator.vibrate?.(60);return qrGot(Array.from({length:n},(_,i)=>parts[i]).join(''))}}
+      else if(d)$('#qp').textContent='That is not a Hsab code. Show it from Settings on the other device.'}
+    setTimeout(tick,40)};tick()}
+async function qrGot(t){if(pass)try{return await qrApply(await qrOpen(t,pass),pass)}catch{}
+  sheet('Code of the other device',`${F('6-digit code','a','',un64(t)[0]?{a:'type="password" inputmode="numeric" maxlength="6" autocomplete="off" autofocus',c:'money pin'}:{a:'type="password"'})}<button class="btn">Copy to this device</button>`,async v=>{let o;try{o=await qrOpen(t,v.a)}catch{return'That code is not right.'}await qrApply(o,v.a)})}
+async function qrApply(o,p){const before=JSON.stringify(S);S=merge(S,valid(o.S));const same=!key||p===pass;if(!key)await setPass(p);if(o.sync&&!L.sync&&same)L.sync=o.sync;L.bk=new Date().toISOString();save();ui.tab='home';render();
+  sheet('Copied',`<p class="note" style="margin-bottom:16px">${JSON.stringify(S)===before?'This device already had everything.':'This device now has everything from the other one.'} It opens with ${same?'the same code':'its own code, as before'}.</p><button type="button" class="btn" data-a="close">Done</button><button type="button" class="btn alt" data-a="qrshow">Send this device's changes back</button>`)}
+function safeSheet(){sheet('Keep it safe',`<p class="note" style="margin-bottom:8px">If you lose this phone or clear the browser, anything stored only here is lost. Keep a second copy.</p><button type="button" class="row" data-a="qr"><span><b>Copy to another device by QR code</b><em>Quick, and nothing goes online</em></span></button><button type="button" class="row" data-a="backup"><span><b>Download a backup file</b><em>Save it somewhere private</em></span></button><p class="note" style="margin-top:22px">Or save every change by itself to your own private GitHub repository:</p><button type="button" class="row" data-a="passset"><span><b>1. Set a passcode</b><em>${key?'Done':'Encrypts everything'}</em></span></button><button type="button" class="row" data-a="syncset"><span><b>2. Turn on sync</b><em>Saves every change by itself</em></span></button>`)}
+function syncSheet(){const s=L.sync||{repo:'',token:''};sheet('Automatic sync',`${key?'':'<div class="warn">Set a passcode first if you can. It encrypts both the token on this device and the synced file.</div>'}
   <p class="note">Use a separate <b>private</b> repository for your data, never the one that hosts this page.</p>
   <p class="note" style="margin-bottom:16px">1. <a href="https://github.com/new?name=hsab-data&visibility=private" target="_blank" rel="noopener">Create the private repository</a> and tick "Add a README".<br>2. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token</a>. Limit it to that one repository, with Contents set to read and write.<br>3. Paste both below.</p>
   ${F('Private repository','repo',s.repo,{a:'autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username/hsab-data"'})}${F('Token','token',s.token,{a:'type="password" autocomplete="off"'})}
@@ -618,7 +657,7 @@ async function changePass(p){ // bring in the synced copy with the old code firs
   if(syncing)await syncing;if(L.sync&&!await sync(true))return'Sync has to work before the code can change. '+(L.err||'');
   clearTimeout(pushT);await chain;await setPass(p);await persist();
   let ok=true;if(L.sync){syncing=doSync(true,true,true).finally(()=>syncing=null);ok=await syncing}
-  close();toast(!ok?'Code changed here, but the synced copy could not be updated. Tap Sync in Settings.':p?'Code set':'Code removed')}
+  close();if(p&&afterPass){const f=afterPass;afterPass=null;return void f()}afterPass=null;toast(!ok?'Code changed here, but the synced copy could not be updated. Tap Sync in Settings.':p?'Code set':'Code removed')}
 function priceSheet(){const p=S.prices;sheet('Gold, silver and exchange rates',`<p class="note" style="margin-bottom:16px">Fetched once a day from gold-api.com and open.er-api.com. These are world spot prices. You can type in local ones.</p>
   <button type="button" class="btn alt" data-a="fetchp" style="margin-bottom:18px">Fetch today's prices</button>
   <div class="half">${F('Gold, MAD per gram (24k)','gold',p.gold,{a:M})}${F('Silver, MAD per gram','silver',p.silver,{a:M})}</div>
@@ -651,7 +690,7 @@ const A={
  tab:i=>go(i),back:()=>go('spend'),open:i=>go('spend',i),pick:i=>{ui.proj=i;const y=scrollY;render();scrollTo(0,y)},more:()=>{ui.show+=100;render()},
  hide:()=>{ui.hide=!ui.hide;try{localStorage.setItem('hsab.hide',ui.hide?1:'')}catch{}render()},
   nopass:()=>ask('Remove the code?','Anyone who picks up this device could open your ledger, and the synced file will no longer be encrypted.','Remove code',()=>changePass(null)),
- close,add:()=>ui.tab==='spend'&&ui.open?entrySheet():addSheet(),settings:settingsSheet,safe:safeSheet,syncset:syncSheet,passset:passSheet,priceset:priceSheet,zset:zsetSheet,
+ close,add:()=>ui.tab==='spend'&&ui.open?entrySheet():addSheet(),settings:settingsSheet,safe:safeSheet,qr:qrSheet,qrshow:qrShow,qrscan:qrScan,syncset:syncSheet,passset:()=>{afterPass=null;passSheet()},priceset:priceSheet,zset:zsetSheet,
  newentry:()=>entrySheet(),entry:i=>entrySheet(S.entries[i]),newproj:()=>projSheet(),editproj:i=>projSheet(S.projects[i]),newasset:()=>assetSheet(),asset:i=>assetSheet({...S.assets[i]}),
  pay:()=>paySheet(),editpay:i=>paySheet(S.pays[i]),fix:()=>{fixYear();render();toast('Amount fixed for this year')},unfix:()=>{const l={...S.set.locks};delete l[cycle().y];setS({locks:l});render()},
  delentry:i=>{const u=del('entries',i);close();toast('Payment deleted',u)},delasset:i=>{const u=del('assets',i);close();toast('Deleted',u)},delpay:i=>{const u=del('pays',i);close();toast('Payment deleted',u)},
